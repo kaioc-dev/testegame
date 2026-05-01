@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pac Bot - Glitch Edition</title>
+    <style>
+        body {
+            background-color: #030303;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 0; /* Removido padding do body para controle total */
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+            height: 100vh; /* Ocupa altura total da tela */
+        }
+        
+        /* --- AJUSTE DE ALINHAMENTO DO TÍTULO --- */
+        h2 {
+            margin: 0; /* Reseta margens padrões */
+            padding-top: 15px; /* Espaço fixo no topo da tela */
+            padding-bottom: 10px; /* Espaço fixo e seguro entre o título e o HUD */
+            color: #fff;
+            font-size: 24px;
+            letter-spacing: 3px;
+            position: relative;
+            animation: glitch-anim 2s infinite linear alternate-reverse;
+            text-align: center;
+            width: 100%; /* Garante centralização */
+            box-sizing: border-box; /* Inclui padding no cálculo da largura */
+        }
+        /* (Mantendo os pseudos-elementos do glitch inalterados) */
+        h2::before, h2::after {
+            content: "PAC BOT";
+            position: absolute;
+            top: 15px; /* Alinha com o padding-top do pai h2 */
+            left: 0; right: 0;
+            opacity: 0.8;
+        }
+        h2::before { color: #0ff; z-index: -1; left: -2px; animation: glitch-anim-1 2.5s infinite linear alternate-reverse; }
+        h2::after { color: #f0f; z-index: -2; left: 2px; animation: glitch-anim-2 3s infinite linear alternate-reverse; }
+
+        @keyframes glitch-anim {
+            0% { text-shadow: 2px 0 0 #0ff, -2px 0 0 #f00; }
+            50% { text-shadow: -2px 0 0 #0ff, 2px 0 0 #f00; }
+            100% { text-shadow: 2px 0 0 #0ff, -2px 0 0 #f00; }
+        }
+
+        /* --- AJUSTE DE ALINHAMENTO DO HUD --- */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            width: 340px;
+            font-size: 15px;
+            margin: 0 0 10px 0; /* Margem apenas na parte de baixo, para separar do canvas */
+            font-weight: bold;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        /* (Restante do CSS inalterado) */
+        #score-display { color: #0f0; text-shadow: 0 0 5px #0f0; }
+        #level-display { color: #ff0; text-shadow: 0 0 5px #ff0; }
+        #lives-display { color: #f00; text-shadow: 0 0 5px #f00; letter-spacing: 2px; }
+        
+        .btn-small {
+            background: #111;
+            color: #fff;
+            border: 1px solid #f00;
+            padding: 5px 8px;
+            border-radius: 5px;
+            box-shadow: 0 0 5px #f00;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .btn-small:active { background: #f00; color: #000; transform: scale(0.9); }
+
+        .game-container {
+            position: relative;
+            margin-top: 0; /* Espaçamento já controlado pelo HUD */
+        }
+        
+        canvas {
+            background-color: #050508;
+            border: 3px solid #0ff;
+            box-shadow: 0 0 20px #0ff, inset 0 0 15px rgba(0,255,255,0.2);
+            border-radius: 8px;
+            image-rendering: pixelated;
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.2) 50%,
+                rgba(0,0,0,0.2)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            border-radius: 8px;
+            z-index: 5;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 5, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            z-index: 10;
+            text-align: center;
+            backdrop-filter: blur(3px);
+        }
+        .overlay h3 { color: #0ff; text-shadow: 0 0 15px #0ff; font-size: 26px; margin-bottom: 20px; }
+        .overlay p { color: #0f0; font-size: 16px; margin-bottom: 25px; }
+        
+        .btn-start {
+            background-color: transparent;
+            border: 2px solid #0f0;
+            color: #0f0;
+            padding: 12px 25px;
+            font-size: 18px;
+            font-family: inherit;
+            font-weight: bold;
+            border-radius: 5px;
+            box-shadow: 0 0 10px #0f0, inset 0 0 5px #0f0;
+            animation: pulse-neon 1.5s infinite alternate;
+        }
+        .btn-start:active { background: #0f0; color: #000; }
+        .hidden { display: none !important; }
+
+        .swipe-hint {
+            color: #666;
+            font-size: 13px;
+            margin-top: 15px; /* Ajuste leve para caber melhor */
+            text-align: center;
+            animation: fade 2s infinite;
+        }
+
+        @keyframes pulse-neon {
+            0% { box-shadow: 0 0 5px #0f0, inset 0 0 2px #0f0; text-shadow: 0 0 2px #0f0; }
+            100% { box-shadow: 0 0 20px #0f0, inset 0 0 10px #0f0; text-shadow: 0 0 8px #0f0; }
+        }
+        @keyframes fade { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+
+    </style>
+</head>
+<body>
+
+    <h2>PAC BOT</h2>
+    <div class="hud">
+        <div id="score-display">Pts: <span id="score">0</span></div>
+        <div id="level-display">Lvl: <span id="level">1</span></div>
+        <div id="lives-display">❤️❤️❤️</div>
+        <button class="btn-small" id="btn-reset">RESET</button>
+    </div>
+    
+    <div class="game-container">
+        <canvas id="gameCanvas" width="360" height="390"></canvas>
+        <div class="scanlines"></div>
+        
+        <div id="screen-start" class="overlay">
+            <h3>SISTEMA ONLINE</h3>
+            <p>> AGUARDANDO COMANDO_</p>
+            <button class="btn-start" id="btn-start-game">INICIAR SESSÃO</button>
+        </div>
+        <div id="screen-message" class="overlay hidden">
+            <h3 id="message-text">ACESSO LIBERADO</h3>
+            <button class="btn-start" id="btn-next">CONTINUAR</button>
+        </div>
+    </div>
+
+    <div class="swipe-hint">[ DESLIZE NA TELA PARA DIRECIONAR O ROBÔ ]</div>
+
+    <script>
+        // (Todo o JavaScript permanece exatamente igual, sem alterações)
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const livesElement = document.getElementById('lives-display');
+        
+        const screenStart = document.getElementById('screen-start');
+        const screenMessage = document.getElementById('screen-message');
+        const messageText = document.getElementById('message-text');
+        const btnNext = document.getElementById('btn-next');
+
+        const TILE_SIZE = 30;
+        let score = 0;
+        let currentLevel = 1;
+        let lives = 3;
+        let totalCrystals = 0;
+        let gameState = 'START';
+        let gameLogicInterval;
+        let gameTick = 0;
+
+        let particles = [];
+
+        class Particle {
+            constructor(x, y, color, speedMultiplier, size) {
+                this.x = x; this.y = y;
+                this.color = color;
+                this.vx = (Math.random() - 0.5) * speedMultiplier;
+                this.vy = (Math.random() - 0.5) * speedMultiplier;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.05 + 0.02;
+                this.size = size || (Math.random() * 2 + 1);
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                this.life -= this.decay;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1.0;
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        const layouts = [
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,3,0,0,0,1,0,0,0,0,3,1],
+                [1,0,1,1,0,1,0,1,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,1,0,1],
+                [1,1,1,0,1,1,1,1,0,1,0,1],
+                [1,0,0,0,2,2,2,2,0,0,0,1],
+                [1,0,1,0,1,1,1,1,0,1,1,1],
+                [1,0,1,0,0,0,0,0,0,0,0,1],
+                [1,0,1,1,1,1,0,1,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,1,0,1,1,1,1,1,1,1,0,1],
+                [1,3,0,0,0,0,0,0,0,0,3,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1]
+            ],
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,3,0,0,0,0,0,0,0,0,3,1],
+                [1,0,1,1,1,0,0,1,1,1,0,1],
+                [1,0,1,0,0,0,0,0,0,1,0,1],
+                [1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,0,0,0,1,2,2,1,0,0,0,1],
+                [1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,0,1,0,0,0,0,0,0,1,0,1],
+                [1,0,1,1,1,0,0,1,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,1,1,0,1,1,1,1,0,1,1,1],
+                [1,3,0,0,0,0,0,0,0,0,3,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1]
+            ],
+            [
+                [1,1,1,1,1,1,1,1,1,1,1,1],
+                [1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,0,1,1,1,1,1,1,1,1,0,1],
+                [1,3,1,0,0,0,0,0,0,1,3,1],
+                [1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,0,0,0,1,2,2,1,0,0,0,1],
+                [1,0,1,0,1,1,1,1,0,1,0,1],
+                [1,3,1,0,0,0,0,0,0,1,3,1],
+                [1,0,1,1,1,1,1,1,1,1,0,1],
+                [1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,1,1,1,0,1,1,0,1,1,1,1],
+                [1,0,0,0,0,0,0,0,0,0,0,1],
+                [1,1,1,1,1,1,1,1,1,1,1,1]
+            ]
+        ];
+
+        let map = [];
+        const wallColors = ['#f0f', '#0f0', '#0ff', '#ff0', '#f00', '#f0f', '#0f0', '#0ff', '#ff0', '#f00'];
+
+        let player = {
+            x: 1, y: 1, startX: 1, startY: 1,
+            color: '#0ff', radius: 12,
+            dirX: 0, dirY: 0, nextDirX: 0, nextDirY: 0,
+            mouthOpen: 0
+        };
+
+        let enemies = [];
+
+        function spawnExplosion(x, y, color, amount, speed) {
+            for(let i=0; i<amount; i++) {
+                let pColor = color;
+                if(amount > 10) {
+                    const rnd = Math.random();
+                    if(rnd > 0.7) pColor = '#f00';
+                    else if (rnd > 0.4) pColor = '#0f0';
+                }
+                particles.push(new Particle(x, y, pColor, speed));
+            }
+        }
+
+        function updateHUD() {
+            scoreElement.innerText = score;
+            levelElement.innerText = currentLevel;
+            let h = "";
+            for(let i=0; i<3; i++) h += (i < lives) ? "❤️" : "🖤";
+            livesElement.innerText = h;
+        }
+
+        function loadLevel() {
+            let layoutIndex = (currentLevel - 1) % 3;
+            map = JSON.parse(JSON.stringify(layouts[layoutIndex]));
+            
+            let enemyCount = Math.min(2 + Math.floor(currentLevel / 2), 5);
+            enemies = [];
+            
+            const spawnPoints = [
+                [10, 1],
+                [5, 5],
+                [1, 11],
+                [10, 6],
+                [1, 6]
+            ];
+            
+            for(let i=0; i<enemyCount; i++) {
+                let sp = spawnPoints[i % spawnPoints.length];
+                enemies.push({
+                    x: sp[0], y: sp[1], startX: sp[0], startY: sp[1],
+                    color: i % 2 === 0 ? '#f00' : '#f0f',
+                    dirX: (i%2===0)?-1:1, dirY: 0
+                });
+            }
+
+            totalCrystals = 0;
+            for (let r = 0; r < map.length; r++) {
+                for (let c = 0; c < map[r].length; c++) {
+                    if (map[r][c] === 0) totalCrystals++;
+                }
+            }
+
+            player.x = player.startX; player.y = player.startY;
+            player.dirX = 0; player.dirY = 0;
+            player.nextDirX = 0; player.nextDirY = 0;
+            particles = [];
+
+            updateHUD();
+            
+            canvas.style.borderColor = wallColors[(currentLevel - 1) % 10];
+            canvas.style.boxShadow = `0 0 20px ${wallColors[(currentLevel - 1) % 10]}, inset 0 0 10px ${wallColors[(currentLevel - 1) % 10]}`;
+        }
+
+        function drawMap() {
+            let currentWallColor = wallColors[(currentLevel - 1) % 10];
+            let wallPulse = Math.sin(Date.now() / 300) * 2;
+
+            for (let row = 0; row < map.length; row++) {
+                for (let col = 0; col < map[row].length; col++) {
+                    let centerX = col * TILE_SIZE + TILE_SIZE / 2;
+                    let centerY = row * TILE_SIZE + TILE_SIZE / 2;
+
+                    if (map[row][col] === 1) {
+                        ctx.fillStyle = '#0a0a0c';
+                        ctx.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                        ctx.strokeStyle = currentWallColor;
+                        ctx.lineWidth = 2;
+                        
+                        ctx.shadowBlur = 5 + wallPulse;
+                        ctx.shadowColor = currentWallColor;
+                        ctx.strokeRect(col * TILE_SIZE + 2, row * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                        ctx.shadowBlur = 0;
+
+                    } else if (map[row][col] === 0) {
+                        ctx.fillStyle = '#fff'; 
+                        ctx.shadowBlur = 8;
+                        ctx.shadowColor = '#0ff';
+                        ctx.beginPath();
+                        ctx.arc(centerX, centerY, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    } else if (map[row][col] === 3) {
+                        ctx.fillStyle = '#ff0'; 
+                        ctx.shadowBlur = 15;
+                        ctx.shadowColor = '#ff0';
+                        ctx.save();
+                        ctx.translate(centerX, centerY);
+                        ctx.rotate(Date.now() / 150);
+                        ctx.fillRect(-6, -6, 12, 12);
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(-2, -2, 4, 4);
+                        ctx.restore();
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+        }
+
+        function drawPlayer() {
+            let centerX = player.x * TILE_SIZE + TILE_SIZE / 2;
+            let centerY = player.y * TILE_SIZE + TILE_SIZE / 2;
+
+            if(player.dirX !== 0 || player.dirY !== 0) {
+                 particles.push(new Particle(centerX - player.dirX*5, centerY - player.dirY*5, '#0ff', 1, 2));
+            }
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            let angle = 0;
+            if (player.dirX === 1) angle = 0;
+            else if (player.dirX === -1) angle = Math.PI;
+            else if (player.dirY === 1) angle = Math.PI / 2;
+            else if (player.dirY === -1) angle = -Math.PI / 2;
+            else if (player.nextDirX === 1) angle = 0;
+            else if (player.nextDirX === -1) angle = Math.PI;
+            
+            ctx.rotate(angle);
+
+            if(player.dirX !== 0 || player.dirY !== 0) {
+                player.mouthOpen = (Date.now() % 300 < 150) ? 0.25 : 0.05;
+            } else {
+                player.mouthOpen = 0.1;
+            }
+
+            ctx.shadowBlur = 15 + Math.sin(Date.now()/100)*5;
+            ctx.shadowColor = player.color;
+            ctx.fillStyle = player.color;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius, player.mouthOpen * Math.PI, (2 - player.mouthOpen) * Math.PI);
+            ctx.lineTo(0, 0);
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#000';
+            ctx.beginPath(); ctx.arc(0, -6, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(1, -6, 1.5, 0, Math.PI * 2); ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawEnemies() {
+            enemies.forEach(e => {
+                let centerX = e.x * TILE_SIZE + TILE_SIZE / 2;
+                let centerY = e.y * TILE_SIZE + TILE_SIZE / 2;
+                let r = TILE_SIZE * 0.45;
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = e.color;
+                ctx.fillStyle = e.color;
+
+                ctx.beginPath();
+                ctx.arc(0, -2, r, Math.PI, 0);
+                ctx.lineTo(r, r);
+                ctx.lineTo(r/3, r - 4);
+                ctx.lineTo(0, r);
+                ctx.lineTo(-r/3, r - 4);
+                ctx.lineTo(-r, r);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fff';
+                let eyeOffsetX = e.dirX * 2;
+                let eyeOffsetY = e.dirY * 2 - 2;
+
+                ctx.beginPath(); ctx.ellipse(-5 + eyeOffsetX, eyeOffsetY, 3, 4, 0, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(5 + eyeOffsetX, eyeOffsetY, 3, 4, 0, 0, Math.PI*2); ctx.fill();
+
+                ctx.fillStyle = '#000';
+                ctx.fillRect(-6 + eyeOffsetX, eyeOffsetY, 2, 2);
+                ctx.fillRect(4 + eyeOffsetX, eyeOffsetY, 2, 2);
+
+                ctx.restore();
+            });
+        }
+
+        function resetEntities() {
+            player.x = player.startX; player.y = player.startY;
+            player.dirX = 0; player.dirY = 0; player.nextDirX = 0; player.nextDirY = 0;
+            enemies.forEach(e => {
+                e.x = e.startX; e.y = e.startY;
+                e.dirX *= -1; e.dirY *= -1;
+            });
+        }
+
+        function triggerGameOver(win) {
+            gameState = 'PAUSED';
+            clearInterval(gameLogicInterval);
+            screenMessage.classList.remove('hidden');
+            
+            if (win) {
+                messageText.innerText = "SISTEMA HACKEADO!\nVitória Suprema.\nPts: " + score;
+                messageText.style.color = "#0f0";
+                btnNext.innerText = "NOVA INVASÃO";
+                currentLevel = 1;
+            } else {
+                messageText.innerText = "SISTEMA CORROMPIDO\nFALHA CRÍTICA.\nPts: " + score;
+                messageText.style.color = "#f00";
+                btnNext.innerText = "TENTAR NOVAMENTE";
+            }
+        }
+
+        function triggerLevelUp() {
+            gameState = 'PAUSED';
+            clearInterval(gameLogicInterval);
+            
+            if (currentLevel >= 10) {
+                triggerGameOver(true);
+            } else {
+                currentLevel++;
+                screenMessage.classList.remove('hidden');
+                messageText.innerText = `NÍVEL ${currentLevel - 1} SUPERADO`;
+                messageText.style.color = "#0ff";
+                btnNext.innerText = "INICIAR NÍVEL " + currentLevel;
+            }
+        }
+
+        function updateLogic() {
+            if (gameState !== 'PLAYING') return;
+            gameTick++;
+
+            if (player.nextDirX !== 0 || player.nextDirY !== 0) {
+                if (map[player.y + player.nextDirY][player.x + player.nextDirX] !== 1) {
+                    player.dirX = player.nextDirX; player.dirY = player.nextDirY;
+                    player.nextDirX = 0; player.nextDirY = 0;
+                }
+            }
+
+            if (map[player.y + player.dirY][player.x + player.dirX] !== 1) {
+                player.x += player.dirX; player.y += player.dirY;
+            }
+
+            if (map[player.y][player.x] === 0) {
+                map[player.y][player.x] = 2; 
+                score += 10;
+                totalCrystals--;
+                updateHUD();
+                spawnExplosion(player.x * TILE_SIZE + 15, player.y * TILE_SIZE + 15, '#0ff', 4, 3);
+                
+                if (totalCrystals <= 0) { triggerLevelUp(); return; }
+            } else if (map[player.y][player.x] === 3) {
+                map[player.y][player.x] = 2; 
+                score += 100; 
+                updateHUD();
+                spawnExplosion(player.x * TILE_SIZE + 15, player.y * TILE_SIZE + 15, '#ff0', 15, 6);
+            }
+
+            let moveEnemies = true;
+            if (currentLevel === 1 && gameTick % 2 === 0) moveEnemies = false;
+            if (currentLevel === 2 && gameTick % 3 === 0) moveEnemies = false;
+            if (currentLevel === 3 && gameTick % 4 === 0) moveEnemies = false;
+            
+            if (moveEnemies) {
+                enemies.forEach(e => {
+                    let nextX = e.x + e.dirX; let nextY = e.y + e.dirY;
+
+                    if (map[nextY][nextX] === 1) {
+                        const dirs = [[0,1], [0,-1], [1,0], [-1,0]];
+                        const validDirs = dirs.filter(d => map[e.y + d[1]][e.x + d[0]] !== 1);
+                        if(validDirs.length > 0) {
+                            const randomDir = validDirs[Math.floor(Math.random() * validDirs.length)];
+                            e.dirX = randomDir[0]; e.dirY = randomDir[1];
+                        }
+                    } else {
+                        e.x = nextX; e.y = nextY;
+                    }
+                });
+            }
+
+            enemies.forEach(e => {
+                if (player.x === e.x && player.y === e.y) {
+                    spawnExplosion(player.x * TILE_SIZE + 15, player.y * TILE_SIZE + 15, player.color, 40, 8);
+                    
+                    lives--;
+                    updateHUD();
+                    if (lives > 0) {
+                        gameState = 'PAUSED';
+                        setTimeout(() => {
+                            resetEntities();
+                            gameState = 'PLAYING';
+                        }, 800);
+                    } else {
+                        triggerGameOver(false);
+                    }
+                }
+            });
+        }
+
+        function gameRender() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawMap();
+            
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw(ctx);
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            if (gameState === 'PLAYING' || gameState === 'START') {
+                drawPlayer();
+            }
+            
+            drawEnemies();
+            requestAnimationFrame(gameRender);
+        }
+
+        function setDirection(dx, dy) {
+            if (gameState !== 'PLAYING') return;
+            player.nextDirX = dx; player.nextDirY = dy;
+        }
+
+        let touchStartX = 0; let touchStartY = 0;
+        const SWIPE_THRESHOLD = 25;
+
+        window.addEventListener('touchstart', e => {
+            touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
+        }, { passive: false });
+
+        window.addEventListener('touchmove', e => {
+            if (gameState === 'PLAYING') e.preventDefault(); 
+            if (!touchStartX || !touchStartY) return;
+
+            let touchX = e.touches[0].clientX; let touchY = e.touches[0].clientY;
+            let diffX = touchX - touchStartX; let diffY = touchY - touchStartY;
+
+            if (Math.abs(diffX) > SWIPE_THRESHOLD || Math.abs(diffY) > SWIPE_THRESHOLD) {
+                if (Math.abs(diffX) > Math.abs(diffY)) setDirection(diffX > 0 ? 1 : -1, 0);
+                else setDirection(0, diffY > 0 ? 1 : -1);
+                touchStartX = touchX; touchStartY = touchY;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => { touchStartX = 0; touchStartY = 0; });
+
+        function startGameLogic() {
+            gameState = 'PLAYING';
+            let speed = Math.max(180 - (currentLevel * 5), 100); 
+            clearInterval(gameLogicInterval);
+            gameLogicInterval = setInterval(updateLogic, speed);
+        }
+
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            screenStart.classList.add('hidden');
+            score = 0; lives = 3; currentLevel = 1; gameTick = 0;
+            loadLevel(); startGameLogic();
+        });
+
+        document.getElementById('btn-next').addEventListener('click', () => {
+            screenMessage.classList.add('hidden');
+            if (lives <= 0 || currentLevel === 1) { lives = 3; score = 0; }
+            loadLevel(); startGameLogic();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            if(confirm("Encerrar sessão atual e reiniciar?")) {
+                score = 0; lives = 3; currentLevel = 1;
+                loadLevel();
+                if(gameState === 'PAUSED') {
+                    screenMessage.classList.add('hidden');
+                    screenStart.classList.remove('hidden');
+                }
+            }
+        });
+
+        window.oncontextmenu = function(e) { e.preventDefault(); e.stopPropagation(); return false; };
+
+        loadLevel(); 
+        gameRender();
+
+    </script>
+</body>
+</html>
